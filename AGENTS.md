@@ -14,7 +14,7 @@ Lentera Resto: Next.js 15 (App Router) + TypeScript + Tailwind app on **Cloudfla
 
 - After `npm run build`, restart any running `npm start`; stale chunk hashes cause “Application error: a client-side exception has occurred”.
 - Stop `npm run preview` before rebuilding/deploying; it locks `.open-next` on Windows (`EPERM`).
-- Seed logins: `admin@lenteraresto.com / lentera123`, `kasir@lenteraresto.com / kasir123`, `dapur@lenteraresto.com / dapur123`. Change the admin password after production deploy.
+- Seed logins: `admin@lenteraresto.com` (password = `ADMIN_PASSWORD` at seed time, default `lentera123`), `kasir@lenteraresto.com / kasir123`, `dapur@lenteraresto.com / dapur123`. Changing `ADMIN_PASSWORD` later does not update the DB; change it via `/admin/users`. Change the admin password after production deploy.
 
 ## Data and persistence
 

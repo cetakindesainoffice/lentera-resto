@@ -102,42 +102,12 @@ export default async function HomePage() {
         </section>
 
         <section className="rounded-2xl border border-brand-200 bg-brand-50/70 p-5 text-sm">
-          <p className="font-bold text-brand-800">Akun demo berdasarkan role</p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            <div className="rounded-xl bg-white/80 p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-brand-700">
-                Admin
-              </p>
-              <p className="mt-1 text-[12px] text-ink-soft">
-                admin@lenteraresto.com
-                <br />
-                <span className="font-semibold text-ink">lentera123</span>
-              </p>
-              <p className="mt-1 text-[11px] text-ink-faint">Akses semua halaman.</p>
-            </div>
-            <div className="rounded-xl bg-white/80 p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-sky-700">
-                Kasir
-              </p>
-              <p className="mt-1 text-[12px] text-ink-soft">
-                kasir@lenteraresto.com
-                <br />
-                <span className="font-semibold text-ink">kasir123</span>
-              </p>
-              <p className="mt-1 text-[11px] text-ink-faint">Hanya halaman kasir.</p>
-            </div>
-            <div className="rounded-xl bg-white/80 p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700">
-                Dapur
-              </p>
-              <p className="mt-1 text-[12px] text-ink-soft">
-                dapur@lenteraresto.com
-                <br />
-                <span className="font-semibold text-ink">dapur123</span>
-              </p>
-              <p className="mt-1 text-[11px] text-ink-faint">Hanya halaman dapur.</p>
-            </div>
-          </div>
+          <p className="font-bold text-brand-800">Akun staff</p>
+          <p className="mt-2 max-w-xl leading-relaxed text-ink-soft">
+            Akun Admin, Kasir, dan Dapur dibuat oleh admin restoran lewat panel Pengguna, dan
+            password-nya tidak ditampilkan di halaman ini. Hubungi admin untuk mendapatkan akses
+            atau reset password.
+          </p>
         </section>
       </div>
     </main>

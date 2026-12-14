@@ -42,6 +42,13 @@ export function newId(_prefix?: string): string {
   return crypto.randomUUID();
 }
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuidValue(value: string): boolean {
+  return UUID_PATTERN.test(value);
+}
+
 function fail(error: { message: string } | null, context: string): never {
   throw new Error(`${context}: ${error?.message ?? "unknown Supabase error"}`);
 }
@@ -417,6 +424,9 @@ export async function listUsers(): Promise<User[]> {
 }
 
 export async function getUserById(id: string): Promise<User | null> {
+  // `.eq("id", ...)` pada kolom uuid akan melempar error Postgres untuk id
+  // non-UUID (mis. cookie sesi lama "user-admin"). Perlakukan sebagai tidak ada.
+  if (!isUuidValue(id)) return null;
   const { data, error } = await getSupabaseAdmin()
     .from("users")
     .select("*")
@@ -508,7 +518,10 @@ export async function getTableById(id: string): Promise<DiningTable | null> {
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
-  if (error) fail(error, "ambil table");
+  if (error) {
+    if ((error as { code?: string }).code === "22P02") return null;
+    fail(error, "ambil table");
+  }
   return data ? mapTable(data) : null;
 }
 
@@ -737,7 +750,10 @@ export async function getMenuItem(id: string): Promise<MenuItem | null> {
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
-  if (error) fail(error, "ambil menu item");
+  if (error) {
+    if ((error as { code?: string }).code === "22P02") return null;
+    fail(error, "ambil menu item");
+  }
   return data ? mapMenuItem(data) : null;
 }
 

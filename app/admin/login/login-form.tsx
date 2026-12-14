@@ -4,16 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 
-const DEMO_ACCOUNTS = [
-  { label: "Admin", email: "admin@lenteraresto.com", password: "lentera123" },
-  { label: "Kasir", email: "kasir@lenteraresto.com", password: "kasir123" },
-  { label: "Dapur", email: "dapur@lenteraresto.com", password: "dapur123" },
-];
-
 export function LoginForm({ next }: { next: string }) {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@lenteraresto.com");
-  const [password, setPassword] = useState("lentera123");
+  // Jangan prefill kredensial: password seed berasal dari ADMIN_PASSWORD
+  // (atau sudah diubah lewat /admin/users), jadi hint statis bisa menyesatkan.
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -120,27 +116,9 @@ export function LoginForm({ next }: { next: string }) {
       </button>
 
       <div className="border-t border-black/5 pt-3">
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-ink-faint">
-          Isi cepat akun demo
-        </p>
-        <div className="grid grid-cols-3 gap-2">
-          {DEMO_ACCOUNTS.map((account) => (
-            <button
-              key={account.label}
-              type="button"
-              onClick={() => {
-                setEmail(account.email);
-                setPassword(account.password);
-                setError(null);
-              }}
-              className="rounded-lg border border-black/10 bg-stone-50 px-2 py-1.5 text-[11px] font-semibold text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
-            >
-              {account.label}
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 text-center text-[10px] leading-relaxed text-ink-faint">
-          Admin · Kasir · Dapur — masing-masing punya akses halaman sendiri.
+        <p className="text-center text-[11px] leading-relaxed text-ink-faint">
+          Gunakan email dan password yang diberikan admin restoran. Lupa akses? Hubungi admin
+          untuk reset password.
         </p>
       </div>
     </form>

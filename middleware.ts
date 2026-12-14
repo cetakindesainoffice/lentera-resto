@@ -13,7 +13,12 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/admin/login";
     url.search = `?next=${encodeURIComponent(pathname + search)}`;
-    return NextResponse.redirect(url);
+    const response = NextResponse.redirect(url);
+    // Bersihkan cookie lama/tidak valid agar tidak memicu error berulang.
+    if (request.cookies.has(SESSION_COOKIE)) {
+      response.cookies.delete(SESSION_COOKIE);
+    }
+    return response;
   }
 
   // Pengecekan role dilakukan di server layout masing-masing halaman

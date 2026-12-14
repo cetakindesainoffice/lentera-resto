@@ -22,6 +22,14 @@ const SECRET =
 
 const VALID_ROLES: UserRole[] = ["ADMIN", "KASIR", "DAPUR"];
 
+/**
+ * ID user sekarang UUID di Postgres. Cookie lama (era penyimpanan JSON) bisa
+ * berisi id seperti "user-admin"; menolaknya di sini mencegah query database
+ * gagal dengan "invalid input syntax for type uuid".
+ */
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function homeForRole(role: UserRole): string {
   if (role === "KASIR") return "/kasir";
   if (role === "DAPUR") return "/kds";
@@ -100,6 +108,7 @@ export async function verifySession(
     const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(body))) as SessionUser;
     if (
       typeof payload?.uid !== "string" ||
+      !UUID_PATTERN.test(payload.uid) ||
       typeof payload?.exp !== "number" ||
       payload.exp < Math.floor(Date.now() / 1000) ||
       !VALID_ROLES.includes(payload.role)

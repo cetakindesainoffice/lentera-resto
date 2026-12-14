@@ -53,11 +53,12 @@ Data awal di-seed otomatis saat request pertama: 5 menu, 8 meja, dan 3 akun staf
 
 | Role | Email | Password |
 |---|---|---|
-| Admin | `admin@lenteraresto.com` | `lentera123` |
+| Admin | `admin@lenteraresto.com` | nilai `ADMIN_PASSWORD` di env saat seeding (default `lentera123`) |
 | Kasir | `kasir@lenteraresto.com` | `kasir123` |
 | Dapur | `dapur@lenteraresto.com` | `dapur123` |
 
-**Ganti password admin setelah deploy pertama.**
+Password admin mengikuti env `ADMIN_PASSWORD` ketika data awal dibuat; kalau env diubah setelahnya,
+password di database **tidak** ikut berubah. Ganti password lewat `/admin/users` setelah deploy pertama.
 
 ---
 
