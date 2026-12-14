@@ -1,13 +1,13 @@
 import { fail, handleApiError, ok } from "@/lib/api";
 import { isAdmin } from "@/lib/auth";
-import { getDb, jakartaDateKey } from "@/lib/db";
+import { jakartaDateKey, loadDatabase } from "@/lib/db";
 import { buildTopMenu } from "@/lib/reports";
 import { serializeOrder } from "@/lib/orders";
 
 export async function GET() {
   try {
     if (!(await isAdmin())) return fail("UNAUTHORIZED", "Belum login", 401);
-    const db = getDb();
+    const db = await loadDatabase();
     const today = jakartaDateKey();
 
     const paidToday = db.orders.filter(
@@ -28,8 +28,8 @@ export async function GET() {
       menunggu_bayar: db.orders.filter(
         (order) => order.payment.status === "BELUM_BAYAR",
       ).length,
-      item_habis: db.menuItems.filter((item) => !item.deletedAt && !item.available).length,
-      total_meja: db.tables.filter((table) => !table.deletedAt).length,
+      item_habis: db.menuItems.filter((item) => !item.available).length,
+      total_meja: db.tables.length,
       pesanan_terbaru: db.orders
         .slice()
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))

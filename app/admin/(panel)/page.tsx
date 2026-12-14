@@ -9,15 +9,15 @@ import {
   UtensilsCrossed,
   Wallet,
 } from "lucide-react";
-import { getDb, jakartaDateKey } from "@/lib/db";
+import { loadDatabase, jakartaDateKey } from "@/lib/db";
 import { buildTopMenu } from "@/lib/reports";
 import { formatTime, rupiah } from "@/lib/format";
 import { OrderStatusBadge, PaymentBadge } from "@/components/status-badge";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminDashboard() {
-  const db = getDb();
+export default async function AdminDashboard() {
+  const db = await loadDatabase();
   const today = jakartaDateKey();
 
   const paidToday = db.orders.filter(

@@ -1,6 +1,6 @@
 import { fail, handleApiError, ok } from "@/lib/api";
 import { isAdmin } from "@/lib/auth";
-import { mutateDb } from "@/lib/db";
+import { getTableById, regenerateTableToken } from "@/lib/db";
 
 export async function POST(
   request: Request,
@@ -10,19 +10,14 @@ export async function POST(
     if (!(await isAdmin())) return fail("UNAUTHORIZED", "Belum login", 401);
     const { id } = await params;
 
-    const result = mutateDb((db) => {
-      const table = db.tables.find((item) => item.id === id && !item.deletedAt);
-      if (!table) return { notFound: true as const };
-      table.token = crypto.randomUUID();
-      return { table };
-    });
+    const table = await getTableById(id);
+    if (!table) return fail("NOT_FOUND", "Meja tidak ditemukan", 404);
 
-    if ("notFound" in result) return fail("NOT_FOUND", "Meja tidak ditemukan", 404);
-
+    const updated = await regenerateTableToken(id);
     const origin = new URL(request.url).origin;
     return ok({
-      ...result.table,
-      url: `${origin}/m/${result.table.token}`,
+      ...updated,
+      url: `${origin}/m/${updated.token}`,
     });
   } catch (error) {
     return handleApiError(error);

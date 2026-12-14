@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getDb } from "@/lib/db";
+import { getRestaurant, getTableById } from "@/lib/db";
 import { PrintQrButton } from "./print-button";
 
 export const dynamic = "force-dynamic";
@@ -11,11 +11,8 @@ export default async function PrintQrPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const db = getDb();
-  const table = db.tables.find((item) => item.id === id && !item.deletedAt);
+  const [table, restaurant] = await Promise.all([getTableById(id), getRestaurant()]);
   if (!table) notFound();
-
-  const restaurant = db.restaurant;
 
   return (
     <div className="min-h-dvh bg-stone-200 pb-16">

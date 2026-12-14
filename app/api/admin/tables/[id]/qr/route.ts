@@ -1,7 +1,7 @@
 import QRCode from "qrcode";
 import { fail, handleApiError } from "@/lib/api";
 import { isAdmin } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getTableById } from "@/lib/db";
 
 export async function GET(
   request: Request,
@@ -10,8 +10,7 @@ export async function GET(
   try {
     if (!(await isAdmin())) return fail("UNAUTHORIZED", "Belum login", 401);
     const { id } = await params;
-    const db = getDb();
-    const table = db.tables.find((item) => item.id === id && !item.deletedAt);
+    const table = await getTableById(id);
     if (!table) return fail("NOT_FOUND", "Meja tidak ditemukan", 404);
 
     const origin = new URL(request.url).origin;

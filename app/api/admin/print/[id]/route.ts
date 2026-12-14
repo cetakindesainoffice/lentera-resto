@@ -1,6 +1,6 @@
 import { fail, handleApiError, ok, readJson } from "@/lib/api";
 import { isAdmin } from "@/lib/auth";
-import { mutateDb, newId } from "@/lib/db";
+import { getOrderById, insertPrintLog, newId, nowIso, updateOrder } from "@/lib/db";
 import type { PrintMode } from "@/lib/types";
 
 export async function POST(
@@ -17,29 +17,27 @@ export async function POST(
       return fail("VALIDATION_ERROR", "Mode cetak tidak valid", 400);
     }
 
-    const result = mutateDb((db) => {
-      const order = db.orders.find((item) => item.id === id);
-      if (!order) return { notFound: true as const };
-      if (order.payment.status !== "LUNAS") return { notPaid: true as const };
+    const order = await getOrderById(id);
+    if (!order) return fail("NOT_FOUND", "Pesanan tidak ditemukan", 404);
+    if (order.payment.status !== "LUNAS") {
+      return fail("BUSINESS_RULE", "Pesanan belum lunas", 422);
+    }
 
-      const now = new Date().toISOString();
-      order.printCount += 1;
-      order.lastPrintedAt = now;
-      const log = {
-        id: newId("pl"),
-        orderId: order.id,
-        mode: body.mode!,
-        bw: Boolean(body.bw),
-        isReprint: Boolean(body.isReprint) || order.printCount > 1,
-        printedAt: now,
-      };
-      db.printLogs.push(log);
-      return { log };
+    const now = nowIso();
+    const log = await insertPrintLog({
+      id: newId("pl"),
+      orderId: order.id,
+      mode: body.mode,
+      bw: Boolean(body.bw),
+      isReprint: Boolean(body.isReprint) || order.printCount > 0,
+      printedAt: now,
+    });
+    await updateOrder(id, {
+      printCount: order.printCount + 1,
+      lastPrintedAt: now,
     });
 
-    if ("notFound" in result) return fail("NOT_FOUND", "Pesanan tidak ditemukan", 404);
-    if ("notPaid" in result) return fail("BUSINESS_RULE", "Pesanan belum lunas", 422);
-    return ok(result.log, 201);
+    return ok(log, 201);
   } catch (error) {
     return handleApiError(error);
   }

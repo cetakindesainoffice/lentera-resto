@@ -1,6 +1,6 @@
 import { fail, handleApiError, ok, readJson } from "@/lib/api";
 import { isAdmin } from "@/lib/auth";
-import { getDb, mutateDb, newId } from "@/lib/db";
+import { createMenuItem, listCategories, listMenuItems, newId } from "@/lib/db";
 import type { MenuItem } from "@/lib/types";
 import { normalizeVariants, type VariantGroupInput } from "@/lib/menuAdmin";
 
@@ -51,18 +51,16 @@ export async function GET(request: Request) {
     const categoryId = url.searchParams.get("category_id");
     const query = url.searchParams.get("q")?.toLowerCase();
 
-    const db = getDb();
-    const items = db.menuItems
-      .filter((item) => !item.deletedAt)
+    const [items, categories] = await Promise.all([listMenuItems(), listCategories()]);
+    const data = items
       .filter((item) => (categoryId ? item.categoryId === categoryId : true))
       .filter((item) => (query ? item.name.toLowerCase().includes(query) : true))
-      .sort((a, b) => a.order - b.order)
       .map((item) => ({
         ...item,
-        category: db.categories.find((category) => category.id === item.categoryId) ?? null,
+        category: categories.find((category) => category.id === item.categoryId) ?? null,
       }));
 
-    return ok(items);
+    return ok(data);
   } catch (error) {
     return handleApiError(error);
   }
@@ -77,34 +75,30 @@ export async function POST(request: Request) {
     if (validation) return fail("VALIDATION_ERROR", validation, 400);
     if (!body.categoryId) return fail("VALIDATION_ERROR", "Kategori wajib dipilih", 400);
 
-    const result = mutateDb((db) => {
-      const category = db.categories.find((item) => item.id === body.categoryId);
-      if (!category) return { badCategory: true as const };
-
-      const item: MenuItem = {
-        id: newId("item"),
-        categoryId: body.categoryId!,
-        name: body.name!.trim(),
-        description: body.description?.trim() ?? "",
-        price: Math.round(body.price!),
-        photoUrl: body.photoUrl ?? null,
-        emoji: body.emoji?.trim() || "🍽️",
-        gradient: body.gradient?.trim() || "from-orange-400 via-amber-400 to-yellow-300",
-        labels: Array.isArray(body.labels) ? body.labels.slice(0, 4) : [],
-        available: body.available ?? true,
-        hasVariants: Boolean(body.hasVariants),
-        variants: body.hasVariants ? normalizeVariants(body.variants) : [],
-        order: body.order ?? db.menuItems.length + 1,
-        deletedAt: null,
-      };
-      db.menuItems.push(item);
-      return { item };
-    });
-
-    if ("badCategory" in result) {
+    const categories = await listCategories();
+    if (!categories.some((category) => category.id === body.categoryId)) {
       return fail("VALIDATION_ERROR", "Kategori tidak ditemukan", 400);
     }
-    return ok(result.item, 201);
+
+    const items = await listMenuItems();
+    const item: MenuItem = {
+      id: newId("item"),
+      categoryId: body.categoryId,
+      name: body.name!.trim(),
+      description: body.description?.trim() ?? "",
+      price: Math.round(body.price!),
+      photoUrl: body.photoUrl ?? null,
+      emoji: body.emoji?.trim() || "🍽️",
+      gradient: body.gradient?.trim() || "from-orange-400 via-amber-400 to-yellow-300",
+      labels: Array.isArray(body.labels) ? body.labels.slice(0, 4) : [],
+      available: body.available ?? true,
+      hasVariants: Boolean(body.hasVariants),
+      variants: body.hasVariants ? normalizeVariants(body.variants) : [],
+      order: body.order ?? items.length + 1,
+      deletedAt: null,
+    };
+
+    return ok(await createMenuItem(item), 201);
   } catch (error) {
     return handleApiError(error);
   }

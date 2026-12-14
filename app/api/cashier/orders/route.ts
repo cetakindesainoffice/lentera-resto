@@ -1,6 +1,6 @@
 import { fail, handleApiError, ok } from "@/lib/api";
 import { hasRole } from "@/lib/auth";
-import { getDb, jakartaDateKey } from "@/lib/db";
+import { jakartaDateKey, listOrders } from "@/lib/db";
 import { serializeOrder } from "@/lib/orders";
 
 export async function GET(request: Request) {
@@ -10,10 +10,8 @@ export async function GET(request: Request) {
     }
     const url = new URL(request.url);
     const filter = url.searchParams.get("filter");
-    const db = getDb();
     const today = jakartaDateKey();
-
-    const all = db.orders.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const all = await listOrders();
 
     const queue = all.filter((order) => {
       if (filter === "verifikasi") return order.payment.status === "MENUNGGU_VERIFIKASI";
@@ -25,7 +23,7 @@ export async function GET(request: Request) {
       );
     });
 
-    const omzet = db.orders
+    const omzet = all
       .filter((order) => order.payment.status === "LUNAS" && order.paidAt)
       .filter((order) => jakartaDateKey(new Date(order.paidAt!)) === today)
       .reduce((sum, order) => sum + order.total, 0);

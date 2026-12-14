@@ -1,12 +1,12 @@
 import { fail, handleApiError, ok, readJson } from "@/lib/api";
 import { isAdmin } from "@/lib/auth";
-import { getDb, mutateDb } from "@/lib/db";
+import { getRestaurant, updateRestaurant } from "@/lib/db";
 import type { PrintMode, Restaurant } from "@/lib/types";
 
 export async function GET() {
   try {
     if (!(await isAdmin())) return fail("UNAUTHORIZED", "Belum login", 401);
-    return ok(getDb().restaurant);
+    return ok(await getRestaurant());
   } catch (error) {
     return handleApiError(error);
   }
@@ -23,31 +23,29 @@ export async function PATCH(request: Request) {
       return fail("VALIDATION_ERROR", "Nama restoran wajib diisi", 400);
     }
 
-    const restaurant = mutateDb((db) => {
-      const allowed: (keyof Restaurant)[] = [
-        "name",
-        "logoUrl",
-        "address",
-        "phone",
-        "openTime",
-        "closeTime",
-        "qrisImageUrl",
-        "primaryColor",
-        "bannerUrl",
-        "welcomeText",
-        "footerText",
-        "defaultPrintMode",
-        "defaultBw",
-      ];
-      for (const key of allowed) {
-        if (body[key] !== undefined) {
-          (db.restaurant as unknown as Record<string, unknown>)[key] = body[key];
-        }
+    const patch: Partial<Restaurant> = {};
+    const allowed: (keyof Restaurant)[] = [
+      "name",
+      "logoUrl",
+      "address",
+      "phone",
+      "openTime",
+      "closeTime",
+      "qrisImageUrl",
+      "primaryColor",
+      "bannerUrl",
+      "welcomeText",
+      "footerText",
+      "defaultPrintMode",
+      "defaultBw",
+    ];
+    for (const key of allowed) {
+      if (body[key] !== undefined) {
+        (patch as Record<string, unknown>)[key] = body[key];
       }
-      return db.restaurant;
-    });
+    }
 
-    return ok(restaurant);
+    return ok(await updateRestaurant(patch));
   } catch (error) {
     return handleApiError(error);
   }

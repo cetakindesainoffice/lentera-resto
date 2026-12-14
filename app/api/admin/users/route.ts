@@ -1,6 +1,6 @@
 import { fail, handleApiError, ok, readJson } from "@/lib/api";
 import { isAdmin, toPublicUser } from "@/lib/auth";
-import { getDb, mutateDb, newId } from "@/lib/db";
+import { createUser, getUserByEmail, listUsers } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import type { UserRole } from "@/lib/types";
 
@@ -19,8 +19,7 @@ interface CreateUserBody {
 export async function GET() {
   try {
     if (!(await isAdmin())) return fail("UNAUTHORIZED", "Belum login", 401);
-    const users = getDb()
-      .users.slice()
+    const users = (await listUsers())
       .sort(
         (a, b) =>
           ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || a.name.localeCompare(b.name),
@@ -54,25 +53,16 @@ export async function POST(request: Request) {
     if (password.length < 6) {
       return fail("VALIDATION_ERROR", "Password minimal 6 karakter", 400);
     }
-    if (getDb().users.some((item) => item.email.toLowerCase() === email)) {
+    if (await getUserByEmail(email)) {
       return fail("EMAIL_TAKEN", "Email sudah dipakai pengguna lain", 409);
     }
 
-    const now = new Date().toISOString();
-    const user = mutateDb((db) => {
-      const created = {
-        id: newId("user"),
-        name,
-        email,
-        role,
-        active: body.active ?? true,
-        passwordHash: hashPassword(password),
-        createdAt: now,
-        updatedAt: now,
-        lastLoginAt: null,
-      };
-      db.users.push(created);
-      return created;
+    const user = await createUser({
+      name,
+      email,
+      role,
+      active: body.active ?? true,
+      passwordHash: await hashPassword(password),
     });
 
     return ok(toPublicUser(user), 201);

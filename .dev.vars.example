@@ -1,0 +1,8 @@
+# Local-only environment variables for `wrangler` / OpenNext preview.
+# Copy this file to `.dev.vars` and fill in real values. Never commit `.dev.vars`.
+NEXTJS_ENV=development
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+AUTH_SECRET=
+ADMIN_EMAIL=admin@lenteraresto.com
+ADMIN_PASSWORD=

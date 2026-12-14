@@ -1,6 +1,6 @@
 import { fail, handleApiError, ok } from "@/lib/api";
 import { isAdmin } from "@/lib/auth";
-import { getDb, jakartaDateKey } from "@/lib/db";
+import { jakartaDateKey, listOrders } from "@/lib/db";
 import { serializeOrder } from "@/lib/orders";
 
 export async function GET(request: Request) {
@@ -13,8 +13,7 @@ export async function GET(request: Request) {
     const query = url.searchParams.get("q")?.toLowerCase();
     const limit = Math.min(200, Number(url.searchParams.get("limit") ?? 100));
 
-    const db = getDb();
-    const orders = db.orders
+    const orders = (await listOrders())
       .filter((order) => (statuses.length ? statuses.includes(order.status) : true))
       .filter((order) =>
         paymentStatus.length ? paymentStatus.includes(order.payment.status) : true,
@@ -26,7 +25,6 @@ export async function GET(request: Request) {
             order.tableNumber.toLowerCase().includes(query)
           : true,
       )
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, limit)
       .map(serializeOrder);
 

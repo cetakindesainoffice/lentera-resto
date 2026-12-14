@@ -1,8 +1,6 @@
-import fs from "node:fs";
-import path from "node:path";
 import { fail, handleApiError, ok } from "@/lib/api";
 import { isAdmin } from "@/lib/auth";
-import { UPLOAD_DIR, uploadUrl } from "@/lib/uploads";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
 const MAX_SIZE = 5 * 1024 * 1024;
@@ -27,14 +25,21 @@ export async function POST(request: Request) {
 
     const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
     const safeKind = ["menu", "branding", "qris"].includes(kind) ? kind : "menu";
+    const bucket = safeKind === "menu" ? "menu" : "branding";
     const filename = `${safeKind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-    fs.writeFileSync(
-      path.join(UPLOAD_DIR, filename),
-      Buffer.from(await file.arrayBuffer()),
-    );
+    const bytes = new Uint8Array(await file.arrayBuffer());
 
-    return ok({ url: uploadUrl(filename), name: file.name }, 201);
+    const supabase = getSupabaseAdmin();
+    const upload = await supabase.storage.from(bucket).upload(filename, bytes, {
+      contentType: file.type,
+      upsert: false,
+    });
+    if (upload.error) {
+      return fail("UPLOAD_FAILED", `Gagal mengunggah: ${upload.error.message}`, 500);
+    }
+
+    const url = supabase.storage.from(bucket).getPublicUrl(filename).data.publicUrl;
+    return ok({ url, name: file.name }, 201);
   } catch (error) {
     return handleApiError(error);
   }

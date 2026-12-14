@@ -15,7 +15,7 @@ export interface PricedCart {
   subtotal: number;
 }
 
-export function priceCart(db: Database, lines: CartLine[]): PricedCart {
+export function priceCart(db: Pick<Database, "menuItems">, lines: CartLine[]): PricedCart {
   if (!Array.isArray(lines) || lines.length === 0) {
     throw new CartError("Pesanan minimal 1 item", "items");
   }

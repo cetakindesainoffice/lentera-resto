@@ -1,6 +1,6 @@
 import type { Database, MenuItem } from "./types";
 
-export function publicMenu(db: Database) {
+export function publicMenu(db: Pick<Database, "categories" | "menuItems">) {
   const categories = db.categories
     .filter((category) => category.active)
     .sort((a, b) => a.order - b.order)

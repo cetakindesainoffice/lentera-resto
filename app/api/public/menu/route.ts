@@ -1,5 +1,5 @@
 import { fail, handleApiError, ok } from "@/lib/api";
-import { findTableByToken, getDb } from "@/lib/db";
+import { getRestaurant, getTableByToken, listCategories, listMenuItems } from "@/lib/db";
 import { publicMenu } from "@/lib/menu";
 
 export async function GET(request: Request) {
@@ -9,19 +9,20 @@ export async function GET(request: Request) {
       return fail("VALIDATION_ERROR", "Parameter token wajib diisi", 400);
     }
 
-    const db = getDb();
-    const table = findTableByToken(db, token);
-    if (!table) {
-      return fail("NOT_FOUND", "QR meja tidak dikenali", 404);
-    }
-    if (!table.active) {
-      return fail("TABLE_INACTIVE", "Meja sedang tidak aktif", 409);
-    }
+    const table = await getTableByToken(token);
+    if (!table) return fail("NOT_FOUND", "QR meja tidak dikenali", 404);
+    if (!table.active) return fail("TABLE_INACTIVE", "Meja sedang tidak aktif", 409);
+
+    const [restaurant, categories, menuItems] = await Promise.all([
+      getRestaurant(),
+      listCategories(),
+      listMenuItems(),
+    ]);
 
     return ok({
-      restaurant: db.restaurant,
+      restaurant,
       table: { id: table.id, number: table.number },
-      categories: publicMenu(db),
+      categories: publicMenu({ categories, menuItems }),
     });
   } catch (error) {
     return handleApiError(error);

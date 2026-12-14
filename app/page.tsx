@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { ChefHat, LayoutDashboard, MonitorPlay, QrCode, Smartphone } from "lucide-react";
-import { getDb } from "@/lib/db";
+import { listTables } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  const db = getDb();
-  const firstTable = db.tables.find((t) => !t.deletedAt && t.active);
+export default async function HomePage() {
+  const tables = await listTables();
+  const firstTable = tables.find((table) => !table.deletedAt && table.active);
 
   const entries = [
     {
@@ -87,7 +87,7 @@ export default function HomePage() {
             Meja demo
           </div>
           <div className="flex flex-wrap gap-2">
-            {db.tables
+            {tables
               .filter((t) => !t.deletedAt)
               .map((table) => (
                 <Link

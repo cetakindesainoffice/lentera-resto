@@ -1,6 +1,6 @@
 import { fail, handleApiError, ok } from "@/lib/api";
 import { getGuestSessionToken } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getOrderById, getSessionByToken } from "@/lib/db";
 import { serializeOrder } from "@/lib/orders";
 
 export async function GET(
@@ -14,16 +14,13 @@ export async function GET(
       return fail("UNAUTHORIZED", "Sesi meja tidak ditemukan", 401);
     }
 
-    const db = getDb();
-    const session = db.sessions.find((item) => item.token === token);
+    const session = await getSessionByToken(token);
     if (!session) {
       return fail("UNAUTHORIZED", "Sesi meja tidak valid", 401);
     }
 
-    const order = db.orders.find(
-      (item) => item.id === id && item.sessionId === session.id,
-    );
-    if (!order) {
+    const order = await getOrderById(id);
+    if (!order || order.sessionId !== session.id) {
       return fail("NOT_FOUND", "Pesanan tidak ditemukan", 404);
     }
 

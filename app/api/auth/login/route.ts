@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { fail, handleApiError, readJson } from "@/lib/api";
 import { ADMIN_COOKIE, authenticateUser, toPublicUser } from "@/lib/auth";
-import { mutateDb } from "@/lib/db";
 import {
   REMEMBER_TTL_SECONDS,
   SESSION_TTL_SECONDS,
@@ -25,7 +24,7 @@ export async function POST(request: Request) {
       return fail("VALIDATION_ERROR", "Email dan password wajib diisi", 400);
     }
 
-    const result = authenticateUser(body.email, body.password);
+    const result = await authenticateUser(body.email, body.password);
     if ("reason" in result) {
       if (result.reason === "INACTIVE") {
         return fail("FORBIDDEN", "Akun ini sedang dinonaktifkan", 403);
@@ -34,14 +33,6 @@ export async function POST(request: Request) {
     }
 
     const { user } = result;
-    const now = new Date().toISOString();
-    mutateDb((db) => {
-      const stored = db.users.find((item) => item.id === user.id);
-      if (stored) {
-        stored.lastLoginAt = now;
-        stored.updatedAt = now;
-      }
-    });
 
     const ttl = body.remember ? REMEMBER_TTL_SECONDS : SESSION_TTL_SECONDS;
     const token = await signSession(

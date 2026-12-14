@@ -1,10 +1,8 @@
-import fs from "node:fs";
-import path from "node:path";
 import { fail, handleApiError, ok } from "@/lib/api";
 import { getGuestSessionToken } from "@/lib/auth";
-import { getDb, mutateDb } from "@/lib/db";
-import { pushTimeline, serializeOrder } from "@/lib/orders";
-import { UPLOAD_DIR, uploadUrl } from "@/lib/uploads";
+import { getOrderById, getSessionByToken, nowIso, updateOrder } from "@/lib/db";
+import { serializeOrder } from "@/lib/orders";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const MAX_SIZE = 2 * 1024 * 1024;
@@ -20,11 +18,12 @@ export async function POST(
       return fail("UNAUTHORIZED", "Sesi meja tidak ditemukan", 401);
     }
 
-    const orderCheck = getDb().orders.find((order) => order.id === id);
-    if (!orderCheck) {
+    const session = await getSessionByToken(token);
+    const order = await getOrderById(id);
+    if (!session || !order || order.sessionId !== session.id) {
       return fail("NOT_FOUND", "Pesanan tidak ditemukan", 404);
     }
-    if (orderCheck.payment.status === "LUNAS") {
+    if (order.payment.status === "LUNAS") {
       return fail("ALREADY_PAID", "Pesanan sudah lunas", 409);
     }
 
@@ -48,32 +47,31 @@ export async function POST(
           : file.type === "image/webp"
             ? "webp"
             : "jpg";
-    const filename = `${orderCheck.number}-${Date.now()}.${ext}`;
-    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-    fs.writeFileSync(
-      path.join(UPLOAD_DIR, filename),
-      Buffer.from(await file.arrayBuffer()),
-    );
-
-    const updated = mutateDb((db) => {
-      const order = db.orders.find((item) => item.id === id);
-      if (!order) return null;
-
-      const session = db.sessions.find((item) => item.token === token);
-      if (!session || session.id !== order.sessionId) return null;
-
-      order.payment.proofUrl = uploadUrl(filename);
-      order.payment.proofName = file.name;
-      order.payment.uploadedAt = new Date().toISOString();
-      order.payment.status = "MENUNGGU_VERIFIKASI";
-      order.payment.rejectionReason = null;
-      pushTimeline(order, "MENUNGGU_VERIFIKASI", "GUEST");
-      return order;
+    const path = `${order.number}-${Date.now()}.${ext}`;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const supabase = getSupabaseAdmin();
+    const upload = await supabase.storage.from("proofs").upload(path, bytes, {
+      contentType: file.type,
+      upsert: false,
     });
-
-    if (!updated) {
-      return fail("FORBIDDEN", "Pesanan bukan milik sesi ini", 403);
+    if (upload.error) {
+      return fail("UPLOAD_FAILED", `Gagal mengunggah bukti: ${upload.error.message}`, 500);
     }
+    const publicUrl = supabase.storage.from("proofs").getPublicUrl(path).data.publicUrl;
+
+    const now = nowIso();
+    const updated = await updateOrder(order.id, {
+      payment: {
+        ...order.payment,
+        status: "MENUNGGU_VERIFIKASI",
+        proofUrl: publicUrl,
+        proofName: file.name,
+        uploadedAt: now,
+        rejectionReason: null,
+      },
+      timeline: [...order.timeline, { status: "MENUNGGU_VERIFIKASI", at: now, actor: "GUEST" }],
+      updatedAt: now,
+    });
 
     return ok(serializeOrder(updated), 201);
   } catch (error) {

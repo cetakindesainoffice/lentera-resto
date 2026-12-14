@@ -1,6 +1,6 @@
 import { fail, handleApiError, ok } from "@/lib/api";
 import { isAdmin } from "@/lib/auth";
-import { getDb, jakartaDateKey } from "@/lib/db";
+import { jakartaDateKey, loadDatabase } from "@/lib/db";
 import { buildDaily, buildHourly, buildSummary, buildTopMenu } from "@/lib/reports";
 
 export async function GET(request: Request) {
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     const from = url.searchParams.get("from") ?? today;
     const to = url.searchParams.get("to") ?? today;
 
-    const db = getDb();
+    const db = await loadDatabase();
     return ok({
       periode: { from, to },
       summary: buildSummary(db, from, to),

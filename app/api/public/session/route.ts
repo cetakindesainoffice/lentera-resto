@@ -1,8 +1,17 @@
 import { NextResponse } from "next/server";
 import { fail, handleApiError, readJson } from "@/lib/api";
-import { findTableByToken, getOrCreateSession, getDb, mutateDb } from "@/lib/db";
-import { publicMenu } from "@/lib/menu";
 import { GUEST_COOKIE } from "@/lib/auth";
+import {
+  getOrCreateSession,
+  getRestaurant,
+  getSessionByToken,
+  getTableById,
+  getTableByToken,
+  listCategories,
+  listMenuItems,
+  listOrdersBySession,
+} from "@/lib/db";
+import { publicMenu } from "@/lib/menu";
 
 export async function POST(request: Request) {
   try {
@@ -11,43 +20,32 @@ export async function POST(request: Request) {
       return fail("VALIDATION_ERROR", "Token meja wajib diisi", 400);
     }
 
-    const result = mutateDb((db) => {
-      const table = findTableByToken(db, body.table_token!);
-      if (!table) return { kind: "not_found" as const };
-      if (!table.active) return { kind: "inactive" as const };
+    const table = await getTableByToken(body.table_token);
+    if (!table) return fail("NOT_FOUND", "QR meja tidak dikenali", 404);
+    if (!table.active) return fail("TABLE_INACTIVE", "Meja sedang tidak aktif", 409);
 
-      const session = getOrCreateSession(db, table.id);
-      return {
-        kind: "ok" as const,
-        table,
-        session,
-        restaurant: db.restaurant,
-        categories: publicMenu(db),
-      };
-    });
-
-    if (result.kind === "not_found") {
-      return fail("NOT_FOUND", "QR meja tidak dikenali", 404);
-    }
-    if (result.kind === "inactive") {
-      return fail("TABLE_INACTIVE", "Meja sedang tidak aktif", 409);
-    }
+    const session = await getOrCreateSession(table.id);
+    const [restaurant, categories, menuItems] = await Promise.all([
+      getRestaurant(),
+      listCategories(),
+      listMenuItems(),
+    ]);
 
     const response = NextResponse.json({
       data: {
         session: {
-          id: result.session.id,
-          status: result.session.status,
-          opened_at: result.session.openedAt,
+          id: session.id,
+          status: session.status,
+          opened_at: session.openedAt,
         },
-        guest_token: result.session.token,
-        table: { id: result.table.id, number: result.table.number },
-        restaurant: result.restaurant,
-        categories: result.categories,
+        guest_token: session.token,
+        table: { id: table.id, number: table.number },
+        restaurant,
+        categories: publicMenu({ categories, menuItems }),
       },
     });
 
-    response.cookies.set(GUEST_COOKIE, result.session.token, {
+    response.cookies.set(GUEST_COOKIE, session.token, {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
@@ -70,19 +68,20 @@ export async function GET(request: Request) {
       return fail("UNAUTHORIZED", "Sesi meja tidak ditemukan", 401);
     }
 
-    const db = getDb();
-    const session = db.sessions.find((s) => s.token === token && s.status === "OPEN");
-    if (!session) {
+    const session = await getSessionByToken(token);
+    if (!session || session.status !== "OPEN") {
       return fail("SESSION_CLOSED", "Sesi meja sudah ditutup", 409);
     }
-    const table = db.tables.find((t) => t.id === session.tableId);
-    if (!table) {
-      return fail("NOT_FOUND", "Meja tidak ditemukan", 404);
-    }
 
-    const orders = db.orders
-      .filter((order) => order.sessionId === session.id)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const table = await getTableById(session.tableId);
+    if (!table) return fail("NOT_FOUND", "Meja tidak ditemukan", 404);
+
+    const [restaurant, categories, menuItems, orders] = await Promise.all([
+      getRestaurant(),
+      listCategories(),
+      listMenuItems(),
+      listOrdersBySession(session.id),
+    ]);
 
     const total = orders.reduce((sum, order) => sum + order.total, 0);
     const paid = orders
@@ -93,8 +92,8 @@ export async function GET(request: Request) {
       data: {
         session: { id: session.id, status: session.status, opened_at: session.openedAt },
         table: { id: table.id, number: table.number },
-        restaurant: db.restaurant,
-        categories: publicMenu(db),
+        restaurant,
+        categories: publicMenu({ categories, menuItems }),
         orders: orders.map(toGuestOrder),
         bill: { total, paid, unpaid: total - paid },
       },

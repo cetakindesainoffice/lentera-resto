@@ -1,6 +1,6 @@
 import { fail, handleApiError, ok } from "@/lib/api";
 import { hasRole } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { listOrders } from "@/lib/db";
 import { serializeOrder } from "@/lib/orders";
 import type { Order } from "@/lib/types";
 
@@ -9,9 +9,10 @@ export async function GET() {
     if (!(await hasRole("ADMIN", "DAPUR"))) {
       return fail("UNAUTHORIZED", "Belum login", 401);
     }
-    const db = getDb();
 
-    const paid = db.orders.filter((order) => order.payment.status === "LUNAS");
+    const paid = (await listOrders()).filter(
+      (order) => order.payment.status === "LUNAS",
+    );
     const group = (status: Order["status"]) =>
       paid
         .filter((order) => order.status === status)

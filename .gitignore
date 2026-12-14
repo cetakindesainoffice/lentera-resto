@@ -1,6 +1,10 @@
 node_modules
 .next
 out
+.open-next
+.wrangler
+.dev.vars
+cloudflare-env.d.ts
 data
 public/uploads
 .env.local
@@ -8,3 +12,6 @@ public/uploads
 .DS_Store
 next-env.d.ts
 tsconfig.tsbuildinfo
+.env.development
+.env.production
+.env

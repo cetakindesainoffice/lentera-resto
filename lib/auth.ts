@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { getDb } from "./db";
+import { getUserById, getUserByEmail, touchUserLogin } from "./db";
 import { verifyPassword } from "./password";
 import { SESSION_COOKIE, verifySession } from "./session";
 import type { User, UserRole } from "./types";
@@ -27,7 +27,7 @@ export async function getCurrentUser(): Promise<PublicUser | null> {
   const session = await verifySession(store.get(SESSION_COOKIE)?.value);
   if (!session) return null;
 
-  const user = getDb().users.find((item) => item.id === session.uid);
+  const user = await getUserById(session.uid);
   if (!user || !user.active) return null;
 
   return toPublicUser(user);
@@ -42,19 +42,21 @@ export async function isAdmin(): Promise<boolean> {
   return hasRole("ADMIN");
 }
 
-export function authenticateUser(
+export async function authenticateUser(
   email: string,
   password: string,
-): { user: User } | { reason: "INVALID" | "INACTIVE" } {
-  const normalized = email.trim().toLowerCase();
-  const user = getDb().users.find((item) => item.email.toLowerCase() === normalized);
+): Promise<
+  | { user: User }
+  | { reason: "INVALID" | "INACTIVE" }
+> {
+  const user = await getUserByEmail(email);
+  if (!user) return { reason: "INVALID" };
 
-  if (!user || !verifyPassword(password, user.passwordHash)) {
-    return { reason: "INVALID" };
-  }
-  if (!user.active) {
-    return { reason: "INACTIVE" };
-  }
+  const valid = await verifyPassword(password, user.passwordHash);
+  if (!valid) return { reason: "INVALID" };
+  if (!user.active) return { reason: "INACTIVE" };
+
+  await touchUserLogin(user.id);
   return { user };
 }
 

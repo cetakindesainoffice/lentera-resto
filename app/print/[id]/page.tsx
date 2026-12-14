@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getDb } from "@/lib/db";
+import { getOrderById, getRestaurant } from "@/lib/db";
 import { formatDateTime, rupiah } from "@/lib/format";
 import { PrintToolbar } from "@/components/print-toolbar";
 
@@ -14,11 +14,9 @@ export default async function PrintOrderPage({
 }) {
   const { id } = await params;
   const { mode, bw } = await searchParams;
-  const db = getDb();
-  const order = db.orders.find((item) => item.id === id);
+  const [order, restaurant] = await Promise.all([getOrderById(id), getRestaurant()]);
   if (!order) notFound();
 
-  const restaurant = db.restaurant;
   const isThermal = mode === "80mm";
   const blackWhite = bw === "1";
   const isPaid = order.payment.status === "LUNAS";

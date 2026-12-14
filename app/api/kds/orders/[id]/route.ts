@@ -1,7 +1,7 @@
 import { fail, handleApiError, ok, readJson } from "@/lib/api";
 import { hasRole } from "@/lib/auth";
-import { mutateDb } from "@/lib/db";
-import { KDS_TRANSITIONS, pushTimeline, serializeOrder } from "@/lib/orders";
+import { getOrderById, nowIso, updateOrder } from "@/lib/db";
+import { KDS_TRANSITIONS, serializeOrder } from "@/lib/orders";
 import type { OrderStatus } from "@/lib/types";
 
 export async function PATCH(
@@ -19,25 +19,25 @@ export async function PATCH(
       return fail("VALIDATION_ERROR", "Status wajib diisi", 400);
     }
 
-    const result = mutateDb((db) => {
-      const order = db.orders.find((item) => item.id === id);
-      if (!order) return { notFound: true as const };
-      if (order.payment.status !== "LUNAS") return { notPaid: true as const };
+    const order = await getOrderById(id);
+    if (!order) return fail("NOT_FOUND", "Pesanan tidak ditemukan", 404);
+    if (order.payment.status !== "LUNAS") {
+      return fail("BUSINESS_RULE", "Pesanan belum lunas", 422);
+    }
 
-      const allowed = KDS_TRANSITIONS[order.status] ?? [];
-      if (!allowed.includes(body.status!)) return { invalid: true as const };
-
-      pushTimeline(order, body.status!, "ADMIN");
-      return { order };
-    });
-
-    if ("notFound" in result) return fail("NOT_FOUND", "Pesanan tidak ditemukan", 404);
-    if ("notPaid" in result) return fail("BUSINESS_RULE", "Pesanan belum lunas", 422);
-    if ("invalid" in result) {
+    const allowed = KDS_TRANSITIONS[order.status] ?? [];
+    if (!allowed.includes(body.status)) {
       return fail("INVALID_TRANSITION", "Perubahan status tidak diizinkan", 422);
     }
 
-    return ok(serializeOrder(result.order));
+    const now = nowIso();
+    const updated = await updateOrder(id, {
+      status: body.status,
+      timeline: [...order.timeline, { status: body.status, at: now, actor: "ADMIN" }],
+      updatedAt: now,
+    });
+
+    return ok(serializeOrder(updated));
   } catch (error) {
     return handleApiError(error);
   }
